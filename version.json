@@ -1,7 +1,7 @@
 {
- "version": 487423,
- "sha256": "6af542f3777bd4efe413bce063caac1c479773faf6a642e6c420c63e4f686d1a",
+ "version": 487432,
+ "sha256": "0e962ffbe9867de210cc2673fcd5c024db0f6aa98633c7e9d96b8f6cec3b658d",
  "minShell": 1,
- "name": "2026.12.05.1143",
- "note": "拼字：一聲字母、F H X 唸法"
+ "name": "2026.12.05.1152",
+ "note": "拼字 K 改回英文 K"
 }
