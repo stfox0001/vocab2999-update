@@ -278,7 +278,7 @@ h2{font-size:19px;font-weight:600;margin:16px 0 6px}
       <div class="row"><span class="lab">中文</span><div class="seg" id="lsZh"></div></div>
       <div class="row"><span class="lab">語速</span><div class="seg" id="lsRate"></div></div>
       <div class="row"><span class="lab">每字間隔</span><div class="seg" id="lsGap"></div></div>
-      <div class="row"><label class="tog"><input type="checkbox" id="lsSpell">拼單字（唸完英文，用台灣口音把字母拼一次）</label></div>
+      <div class="row"><label class="tog"><input type="checkbox" id="lsSpell">拼單字（唸完英文，把字母拼一次）</label></div>
       <div class="row"><span class="lab">拼字速度</span><div class="seg" id="lsSpR"></div></div>
       <div class="row"><label class="tog"><input type="checkbox" id="lsAgain">唸完中文再唸一次英文</label></div>
     </div>
@@ -3862,20 +3862,12 @@ function lsPhase(p) {
   $('#lsword').classList.toggle('on', p === 'en'); $('#lszh').classList.toggle('on', p === 'zh');
   $('#lssp').querySelectorAll('span').forEach(e => e.classList.toggle('on', p === 'sp'));
 }
-// 拼單字：只拼英文字母（其他符號略過）。整串字母用台灣的中文語音一口氣唸完（比較快，也比較像台灣人唸字母的口音），
-// 沒有中文語音才用英文語音；拼的時候整排字母標紅線
+// 拼單字：只拼英文字母（其他符號略過），整串一次唸完；拼的時候整排字母標紅線
 const spLetters = w => [...w.say].filter(c => /[a-z]/i.test(c));
-// 字母大多交給台灣中文語音唸，下面這些照使用者 2026-12-05 指定的唸法換成中文字（用 Hanhan 合成、量音高挑過字）：
-// 一聲：A ㄟ（注音；欸會升、誒會降）、B 逼、C 西（直接唸 C 是降調）、D 低、E 衣、G 居、I 哀、J 接、
-//       N 恩、O 歐、P 批、Q 丘、T 踢、U 優、V 威、Y 歪（注音 ㄐㄟ、ㄎㄟ、ㄧㄡ 這種兩個符號的會被拆開唸，不能用）
-// K 直接唸英文的 K（使用者說用「開」很怪；沒有一聲的 ㄎㄟ 字，注音會拆開唸，剋會唸成 ㄎㄜˋ）
-// F ㄟˊㄈㄨ˙ 欸福、H ㄟˊㄑㄩ˙ 欸取、L ㄟˇㄌㄡˊ A樓、M 二聲 A呣（呣是只有鼻音的 ㄇˊ）、R 二聲 阿兒、X ㄟˊㄎㄜ˙ㄙ˙ 欸咳死
-const SP_ZH = {a: 'ㄟ', b: '逼', c: '西', d: '低', e: '衣', f: '欸福', g: '居', h: '欸取', i: '哀', j: '接', l: 'A樓', m: 'A呣',
-  n: '恩', o: '歐', p: '批', q: '丘', r: '阿兒', t: '踢', u: '優', v: '威', x: '欸咳死', y: '歪'};
-// 字母之間用分號隔開（英文語音用逗號），分號的停頓比頓號長、比句號短。
-// 拼字速度三檔（Hanhan 量 acceptable：快 約 8.4 秒、中 約 9.3 秒、慢 約 10.4 秒；使用者覺得 7.5 秒太快、10.4 秒太慢），再乘上輪播的「語速」
+// 拼單字用英文語音、正常的英文字母唸法（2026-12-05 試過用台灣中文語音逐字指定口音，使用者最後說「算了 改回正常唸法」）。
+// 字母之間用逗號隔開，拼字速度三檔：快／中／慢＝1.1／1／0.9 倍，再乘上輪播的「語速」
 const SP_RATE = {f: 1.1, m: 1, s: .9};
-const spSay = (w, zh) => spLetters(w).map(c => (zh && SP_ZH[c.toLowerCase()]) || c.toUpperCase()).join(zh ? '；' : ', ');
+const spSay = w => spLetters(w).map(c => c.toUpperCase()).join(', ');
 function lsPlay() {
   if (!LSN || !LSN.ids.length) return;
   if (LSN.pos >= LSN.ids.length) LSN.pos = 0;
@@ -3908,11 +3900,11 @@ async function lsLoop(tok) {
     // 唸一次英文或中文；回傳 false 代表要停下來
     const one = async k => {
       for (let tries = 0; ; tries++) {
-        const zv = k === 'zh' || (k === 'sp' && zhOK());
+        const zv = k === 'zh';
         const v = zv ? zhVoice : voice;
         lsPhase(k);
         const r = await (k === 'zh' ? utter(zhSay(w.opt), 'zh-TW', v, S.set.lr)
-          : k === 'sp' ? utter(spSay(w, zv), zv ? 'zh-TW' : 'en-US', v, (SP_RATE[S.set.lspr] || 1) * S.set.lr)
+          : k === 'sp' ? utter(spSay(w), 'en-US', v, (SP_RATE[S.set.lspr] || 1) * S.set.lr)
           : utter(w.say, 'en-US', v, .9 * S.set.lr));
         if (!alive()) return false;
         if (r === 'blocked') { lsPause(); $('#lsmsg').textContent = '瀏覽器擋下了朗讀，請再按一次播放鍵。'; return false; }
