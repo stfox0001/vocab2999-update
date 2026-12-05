@@ -1,7 +1,7 @@
 {
- "version": 487660,
- "sha256": "6e2b658d5cc4171e75f3201ec004647a088ac459a8d8f6ca3a555670dca885df",
+ "version": 487677,
+ "sha256": "b87161d1101dcb78f21f3dce4c6a274e75d8c3d14a7770f3ad72810cb0f6ac3d",
  "minShell": 1,
- "name": "2026.12.05.1540",
- "note": "拼字非一聲字母照中文聲調"
+ "name": "2026.12.05.1557",
+ "note": "拼字去掉氣泡音（WORLD 重新合成）"
 }
