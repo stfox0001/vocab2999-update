@@ -153,6 +153,9 @@ h1{margin:0;font:600 36px/1.05 "Source Serif 4",Georgia,serif;letter-spacing:-.0
 .nospeech #golisten{display:none}
 #lsword,.lszh{border-bottom:3px solid transparent;transition:border-color .2s}
 #lsword.on,.lszh.on{border-bottom-color:var(--pen)}
+.lssp{display:flex;justify-content:center;flex-wrap:wrap;gap:2px 6px;margin:8px 0 0;font:600 22px/1.3 "Source Serif 4",Georgia,serif;color:var(--mute)}
+.lssp span{min-width:.7em;text-align:center;border-bottom:3px solid transparent;transition:border-color .15s,color .15s}
+.lssp span.on{color:var(--ink);border-bottom-color:var(--pen)}
 .lszh{display:table;margin:10px auto 2px;padding:0 4px;font-size:24px;font-weight:600;text-align:center}
 .lcard .gl{margin-top:10px;padding-top:6px;border-top:1px dashed var(--line);font-size:15px;color:var(--mute)}
 .player{display:flex;justify-content:center;align-items:center;gap:24px;margin:4px 0 2px}
@@ -257,6 +260,7 @@ h2{font-size:19px;font-weight:600;margin:16px 0 6px}
       <div class="card-h"><span id="lssrc"></span><span id="lslv"></span></div>
       <div class="word"><span id="lsword" lang="en"></span></div>
       <div class="pos" id="lspos"></div>
+      <div class="lssp" id="lssp" lang="en" hidden></div>
       <div class="lszh" id="lszh"></div>
       <ul class="gl" id="lsgl"></ul>
     </div>
@@ -274,6 +278,7 @@ h2{font-size:19px;font-weight:600;margin:16px 0 6px}
       <div class="row"><span class="lab">中文</span><div class="seg" id="lsZh"></div></div>
       <div class="row"><span class="lab">語速</span><div class="seg" id="lsRate"></div></div>
       <div class="row"><span class="lab">每字間隔</span><div class="seg" id="lsGap"></div></div>
+      <div class="row"><label class="tog"><input type="checkbox" id="lsSpell">拼單字（唸完英文，一個一個字母拼出來）</label></div>
       <div class="row"><label class="tog"><input type="checkbox" id="lsAgain">唸完中文再唸一次英文</label></div>
     </div>
     <p class="foot">手機關掉螢幕或切到別的 App，瀏覽器通常會停止朗讀。依編號播放時，下次會從停下的地方接著播。</p>
@@ -3342,7 +3347,7 @@ const LF = {q: '', lv: 0, st: 'all', n: 100};
 
 // 聽力輪播設定：ls 內容、lo 順序、le 英文次數、lz 唸中文、lr 語速、lg 每字間隔（秒）、la 中文後再唸英文、lk/lp 上次播到哪
 // ol 選項語言：zh 中文（預設）、en 英文解釋（舊的 om 設定不再使用，預設一律回到中文）
-function blank() { return {v: 1, p: {}, d: {}, set: {ol: 'zh', n: 20, tm: 0, say: 1, snd: 1, auto: 1, ls: 'sel', lo: 0, le: 1, lz: 1, lr: 1, lg: 1.6, la: 0, lk: '', lp: 0}, sel: ['3-0'], ts: 0}; }
+function blank() { return {v: 1, p: {}, d: {}, set: {ol: 'zh', n: 20, tm: 0, say: 1, snd: 1, auto: 1, ls: 'sel', lo: 0, le: 1, lz: 1, lr: 1, lg: 1.6, la: 0, lsp: 0, lk: '', lp: 0}, sel: ['3-0'], ts: 0}; }
 const rnd = n => Math.floor(Math.random() * n);
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const dkey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -3852,7 +3857,12 @@ function lsSave(force) {
   S.set.lk = lsSig(); S.set.lp = LSN.pos >= LSN.ids.length ? 0 : LSN.pos;
   if (force || ++lsCount >= 20) { lsCount = 0; touch(); } else saveLocal();
 }
-function lsPhase(p) { $('#lsword').classList.toggle('on', p === 'en'); $('#lszh').classList.toggle('on', p === 'zh'); }
+function lsPhase(p, li = -1) {
+  $('#lsword').classList.toggle('on', p === 'en'); $('#lszh').classList.toggle('on', p === 'zh');
+  $('#lssp').querySelectorAll('span').forEach((e, i) => e.classList.toggle('on', p === 'sp' && i === li));
+}
+// 拼單字：只拼英文字母（其他符號略過）；畫面上每個字母一格，唸到哪個就標哪個
+const spLetters = w => [...w.say].filter(c => /[a-z]/i.test(c));
 function lsPlay() {
   if (!LSN || !LSN.ids.length) return;
   if (LSN.pos >= LSN.ids.length) LSN.pos = 0;
@@ -3883,15 +3893,17 @@ async function lsLoop(tok) {
     const w = W[LSN.ids[LSN.pos]];
     renderListen(); lsSave();
     // 唸一次英文或中文；回傳 false 代表要停下來
-    const one = async k => {
+    const one = async (k, li) => {
       for (let tries = 0; ; tries++) {
         const v = k === 'zh' ? zhVoice : voice;
-        lsPhase(k);
-        const r = await (k === 'zh' ? utter(zhSay(w.opt), 'zh-TW', v, S.set.lr) : utter(w.say, 'en-US', v, .9 * S.set.lr));
+        lsPhase(k, li);
+        const r = await (k === 'zh' ? utter(zhSay(w.opt), 'zh-TW', v, S.set.lr)
+          : k === 'sp' ? utter(spLetters(w)[li].toUpperCase(), 'en-US', v, S.set.lr)
+          : utter(w.say, 'en-US', v, .9 * S.set.lr));
         if (!alive()) return false;
         if (r === 'blocked') { lsPause(); $('#lsmsg').textContent = '瀏覽器擋下了朗讀，請再按一次播放鍵。'; return false; }
         if (!flop(r)) { if (r === 'ok') LSN.fail = 0; return true; }
-        const sw = failed(v, k);
+        const sw = failed(v, k === 'zh' ? 'zh' : 'en');
         if (sw) { $('#lsmsg').textContent = sw; if (!tries) continue; } // 換了語音就重唸一次
         if (++LSN.fail >= 3) { lsPause(); $('#lsmsg').textContent = '連續幾次都沒有唸出來，先停下來。請按下面的「沒聲音？聲音測試」找原因。'; return false; }
         return true;
@@ -3900,6 +3912,11 @@ async function lsLoop(tok) {
     for (let k = 0; k < S.set.le; k++) {
       if (k) { lsPhase(''); await nap(450); if (!alive()) return; }
       if (!await one('en')) return;
+    }
+    if (S.set.lsp) {
+      lsPhase(''); await nap(350); if (!alive()) return;
+      const n = spLetters(w).length;
+      for (let i = 0; i < n; i++) if (!await one('sp', i)) return;
     }
     if (S.set.lz && zhOK()) {
       lsPhase(''); await nap(300); if (!alive()) return;
@@ -3918,6 +3935,7 @@ function renderLsSettings() {
   segHTML('#lsZh', [[1, '唸'], [0, '不唸']], S.set.lz);
   segHTML('#lsRate', [[.75, '慢'], [1, '正常'], [1.25, '快']], S.set.lr);
   segHTML('#lsGap', [[.8, '短'], [1.6, '中'], [3, '長']], S.set.lg);
+  $('#lsSpell').checked = !!S.set.lsp;
   $('#lsAgain').checked = !!S.set.la; $('#lsAgain').disabled = !S.set.lz;
 }
 function renderListen() {
@@ -3929,6 +3947,7 @@ function renderListen() {
   $('#lsplay').setAttribute('aria-label', L.playing ? '暫停' : '播放');
   if (empty) {
     $('#lsprog').textContent = ''; $('#lsfill').style.width = '0';
+    $('#lssp').hidden = true;
     $('#lslv').textContent = ''; $('#lsword').textContent = ''; $('#lspos').textContent = ''; $('#lsgl').innerHTML = '';
     $('#lszh').textContent = S.set.ls === 'wrong' ? '錯題本目前是空的' : '還沒選範圍：先回首頁，在答案卡上點圈選擇';
     return;
@@ -3940,6 +3959,8 @@ function renderListen() {
   $('#lsword').textContent = w.disp;
   $('#lspos').textContent = w.qpos;
   $('#lszh').textContent = w.opt;
+  $('#lssp').hidden = !S.set.lsp;
+  if (S.set.lsp) $('#lssp').innerHTML = spLetters(w).map(c => '<span>' + c + '</span>').join('');
   $('#lsgl').innerHTML = glHTML(w);
 }
 
@@ -4140,6 +4161,7 @@ function bind() {
   });
   lsSet('#lsSrc', 'ls', 1); lsSet('#lsOrd', 'lo', 1); lsSet('#lsEn', 'le'); lsSet('#lsZh', 'lz'); lsSet('#lsRate', 'lr'); lsSet('#lsGap', 'lg');
   $('#lsAgain').addEventListener('change', e => { S.set.la = e.target.checked ? 1 : 0; touch(); });
+  $('#lsSpell').addEventListener('change', e => { S.set.lsp = e.target.checked ? 1 : 0; touch(); if (LSN) renderListen(); });
   $('#setO').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.set.ol = b.dataset.v; touch(); renderSettings(); });
   $('#setN').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.set.n = +b.dataset.v; touch(); renderSettings(); renderSel(); });
   $('#setT').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.set.tm = +b.dataset.v; touch(); renderSettings(); });
