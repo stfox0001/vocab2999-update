@@ -1,7 +1,7 @@
 {
- "version": 487677,
- "sha256": "b87161d1101dcb78f21f3dce4c6a274e75d8c3d14a7770f3ad72810cb0f6ac3d",
+ "version": 487681,
+ "sha256": "1e4547be85e5548ff06abbc126ec614afc7245a0c50c2135978e142ed2d4bb20",
  "minShell": 1,
- "name": "2026.12.05.1557",
- "note": "拼字去掉氣泡音（WORLD 重新合成）"
+ "name": "2026.12.05.1601",
+ "note": "拼字速度改成真的變快變慢；修 O 的破音"
 }
