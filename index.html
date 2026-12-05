@@ -3866,8 +3866,8 @@ function lsPhase(p) {
 const spLetters = w => [...w.say].filter(c => /[a-z]/i.test(c));
 // 中文語音唸字母的口音大致剛好（不會太台灣國語，也不會太英式），只有少數字母要指定唸法（使用者 2026-12-05 指定：C 要一聲用「西」、E 唸「衣」、G 唸「居」、N 唸「恩」、T 唸「踢」、L 唸「ㄟˇㄌㄡˊ」用「A樓」、M 要接近二聲用「A呣」（呣是只有鼻音的 ㄇˊ；用 Hanhan 合成量過音高，尾巴是上揚的））
 const SP_ZH = {c: '西', e: '衣', g: '居', l: 'A樓', m: 'A呣', n: '恩', t: '踢'};
-// 字母之間用頓號（英文語音用逗號）隔開，每個字母後面會稍微停一下，不會一口氣念太快
-const spSay = (w, zh) => spLetters(w).map(c => (zh && SP_ZH[c.toLowerCase()]) || c.toUpperCase()).join(zh ? '、' : ', ');
+// 字母之間用分號隔開（英文語音用逗號）：分號的停頓比頓號長、比句號短（Hanhan 量過：acceptable 頓號 7.5 秒、分號 10.4 秒、句號 15 秒），使用者嫌頓號還是太快
+const spSay = (w, zh) => spLetters(w).map(c => (zh && SP_ZH[c.toLowerCase()]) || c.toUpperCase()).join(zh ? '；' : ', ');
 function lsPlay() {
   if (!LSN || !LSN.ids.length) return;
   if (LSN.pos >= LSN.ids.length) LSN.pos = 0;
