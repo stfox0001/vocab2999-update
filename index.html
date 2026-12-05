@@ -279,6 +279,7 @@ h2{font-size:19px;font-weight:600;margin:16px 0 6px}
       <div class="row"><span class="lab">語速</span><div class="seg" id="lsRate"></div></div>
       <div class="row"><span class="lab">每字間隔</span><div class="seg" id="lsGap"></div></div>
       <div class="row"><label class="tog"><input type="checkbox" id="lsSpell">拼單字（唸完英文，用台灣口音把字母拼一次）</label></div>
+      <div class="row"><span class="lab">拼字速度</span><div class="seg" id="lsSpR"></div></div>
       <div class="row"><label class="tog"><input type="checkbox" id="lsAgain">唸完中文再唸一次英文</label></div>
     </div>
     <p class="foot">手機關掉螢幕或切到別的 App，瀏覽器通常會停止朗讀。依編號播放時，下次會從停下的地方接著播。</p>
@@ -3347,7 +3348,7 @@ const LF = {q: '', lv: 0, st: 'all', n: 100};
 
 // 聽力輪播設定：ls 內容、lo 順序、le 英文次數、lz 唸中文、lr 語速、lg 每字間隔（秒）、la 中文後再唸英文、lk/lp 上次播到哪
 // ol 選項語言：zh 中文（預設）、en 英文解釋（舊的 om 設定不再使用，預設一律回到中文）
-function blank() { return {v: 1, p: {}, d: {}, set: {ol: 'zh', n: 20, tm: 0, say: 1, snd: 1, auto: 1, ls: 'sel', lo: 0, le: 1, lz: 1, lr: 1, lg: 1.6, la: 0, lsp: 0, lk: '', lp: 0}, sel: ['3-0'], ts: 0}; }
+function blank() { return {v: 1, p: {}, d: {}, set: {ol: 'zh', n: 20, tm: 0, say: 1, snd: 1, auto: 1, ls: 'sel', lo: 0, le: 1, lz: 1, lr: 1, lg: 1.6, la: 0, lsp: 0, lspr: 'm', lk: '', lp: 0}, sel: ['3-0'], ts: 0}; }
 const rnd = n => Math.floor(Math.random() * n);
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const dkey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -3864,9 +3865,11 @@ function lsPhase(p) {
 // 拼單字：只拼英文字母（其他符號略過）。整串字母用台灣的中文語音一口氣唸完（比較快，也比較像台灣人唸字母的口音），
 // 沒有中文語音才用英文語音；拼的時候整排字母標紅線
 const spLetters = w => [...w.say].filter(c => /[a-z]/i.test(c));
-// 中文語音唸字母的口音大致剛好（不會太台灣國語，也不會太英式），只有少數字母要指定唸法（使用者 2026-12-05 指定：C 要一聲用「西」、E 唸「衣」、G 唸「居」、N 唸「恩」、T 唸「踢」、L 唸「ㄟˇㄌㄡˊ」用「A樓」、M 要接近二聲用「A呣」（呣是只有鼻音的 ㄇˊ；用 Hanhan 合成量過音高，尾巴是上揚的））
-const SP_ZH = {c: '西', e: '衣', g: '居', l: 'A樓', m: 'A呣', n: '恩', t: '踢'};
-// 字母之間用分號隔開（英文語音用逗號）：分號的停頓比頓號長、比句號短（Hanhan 量過：acceptable 頓號 7.5 秒、分號 10.4 秒、句號 15 秒），使用者嫌頓號還是太快
+// 中文語音唸字母的口音大致剛好（不會太台灣國語，也不會太英式），只有少數字母要指定唸法（使用者 2026-12-05 指定：C 要一聲用「西」、E 唸「衣」、I 唸「哀」、G 唸「居」、N 唸「恩」、T 唸「踢」、L 唸「ㄟˇㄌㄡˊ」用「A樓」、M 要接近二聲用「A呣」（呣是只有鼻音的 ㄇˊ；用 Hanhan 合成量過音高，尾巴是上揚的））
+const SP_ZH = {c: '西', e: '衣', i: '哀', g: '居', l: 'A樓', m: 'A呣', n: '恩', t: '踢'};
+// 字母之間用分號隔開（英文語音用逗號），分號的停頓比頓號長、比句號短。
+// 拼字速度三檔（Hanhan 量 acceptable：快 約 8.4 秒、中 約 9.3 秒、慢 約 10.4 秒；使用者覺得 7.5 秒太快、10.4 秒太慢），再乘上輪播的「語速」
+const SP_RATE = {f: 1.1, m: 1, s: .9};
 const spSay = (w, zh) => spLetters(w).map(c => (zh && SP_ZH[c.toLowerCase()]) || c.toUpperCase()).join(zh ? '；' : ', ');
 function lsPlay() {
   if (!LSN || !LSN.ids.length) return;
@@ -3904,7 +3907,7 @@ async function lsLoop(tok) {
         const v = zv ? zhVoice : voice;
         lsPhase(k);
         const r = await (k === 'zh' ? utter(zhSay(w.opt), 'zh-TW', v, S.set.lr)
-          : k === 'sp' ? utter(spSay(w, zv), zv ? 'zh-TW' : 'en-US', v, .9 * S.set.lr)
+          : k === 'sp' ? utter(spSay(w, zv), zv ? 'zh-TW' : 'en-US', v, (SP_RATE[S.set.lspr] || 1) * S.set.lr)
           : utter(w.say, 'en-US', v, .9 * S.set.lr));
         if (!alive()) return false;
         if (r === 'blocked') { lsPause(); $('#lsmsg').textContent = '瀏覽器擋下了朗讀，請再按一次播放鍵。'; return false; }
@@ -3940,6 +3943,8 @@ function renderLsSettings() {
   segHTML('#lsZh', [[1, '唸'], [0, '不唸']], S.set.lz);
   segHTML('#lsRate', [[.75, '慢'], [1, '正常'], [1.25, '快']], S.set.lr);
   segHTML('#lsGap', [[.8, '短'], [1.6, '中'], [3, '長']], S.set.lg);
+  segHTML('#lsSpR', [['f', '快'], ['m', '中'], ['s', '慢']], S.set.lspr || 'm');
+  $('#lsSpR').closest('.row').hidden = !S.set.lsp;
   $('#lsSpell').checked = !!S.set.lsp;
   $('#lsAgain').checked = !!S.set.la; $('#lsAgain').disabled = !S.set.lz;
 }
@@ -4164,9 +4169,9 @@ function bind() {
     touch(); renderLsSettings();
     if (rebuild) lsBuild(); else if (LSN && !LSN.playing) $('#lsmsg').textContent = lsNote();
   });
-  lsSet('#lsSrc', 'ls', 1); lsSet('#lsOrd', 'lo', 1); lsSet('#lsEn', 'le'); lsSet('#lsZh', 'lz'); lsSet('#lsRate', 'lr'); lsSet('#lsGap', 'lg');
+  lsSet('#lsSrc', 'ls', 1); lsSet('#lsOrd', 'lo', 1); lsSet('#lsEn', 'le'); lsSet('#lsZh', 'lz'); lsSet('#lsRate', 'lr'); lsSet('#lsGap', 'lg'); lsSet('#lsSpR', 'lspr');
   $('#lsAgain').addEventListener('change', e => { S.set.la = e.target.checked ? 1 : 0; touch(); });
-  $('#lsSpell').addEventListener('change', e => { S.set.lsp = e.target.checked ? 1 : 0; touch(); if (LSN) renderListen(); });
+  $('#lsSpell').addEventListener('change', e => { S.set.lsp = e.target.checked ? 1 : 0; touch(); renderLsSettings(); if (LSN) renderListen(); });
   $('#setO').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.set.ol = b.dataset.v; touch(); renderSettings(); });
   $('#setN').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.set.n = +b.dataset.v; touch(); renderSettings(); renderSel(); });
   $('#setT').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.set.tm = +b.dataset.v; touch(); renderSettings(); });
