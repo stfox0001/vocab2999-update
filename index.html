@@ -3703,7 +3703,7 @@ function failed(v, k) {
 const flop = r => r === 'nostart' || r.startsWith('err:');
 const live = new Set(); // 留住朗讀物件：Chrome 有時會回收它而不觸發 onend
 // 唸一句，結果：ok、blocked（瀏覽器擋下）、nostart（一直沒開始）、timeout（開始了但沒唸完）、cut（被打斷）、err:代碼、skip
-function utter(text, lang, v, rate, onStart) {
+function utter(text, lang, v, rate, onStart, pitch) {
   return new Promise(res => {
     if (!('speechSynthesis' in window) || !text) return res('skip');
     const ss = speechSynthesis;
@@ -3712,7 +3712,7 @@ function utter(text, lang, v, rate, onStart) {
     const halt = r => { fin(r); try { ss.cancel(); } catch (e) {} }; // 取消才能清掉卡住的朗讀佇列
     try {
       u = new SpeechSynthesisUtterance(text);
-      u.lang = v ? v.lang : lang; if (v) u.voice = v; u.rate = rate;
+      u.lang = v ? v.lang : lang; if (v) u.voice = v; u.rate = rate; if (pitch) u.pitch = pitch;
       u.onstart = () => { started = true; if (onStart && !done) onStart(); };
       u.onend = () => fin('ok');
       u.onerror = e => { const c = (e && e.error) || '?'; fin(c === 'not-allowed' ? 'blocked' : c === 'interrupted' || c === 'canceled' ? 'cut' : 'err:' + c); };
@@ -3868,6 +3868,9 @@ const spLetters = w => [...w.say].filter(c => /[a-z]/i.test(c));
 // 字母之間用逗號隔開，拼字速度三檔：快／中／慢＝1.1／1／0.9 倍，再乘上輪播的「語速」
 const SP_RATE = {f: 1.1, m: 1, s: .9};
 const spSay = w => spLetters(w).map(c => c.toUpperCase()).join(', ');
+// 拼字的音高往 do 靠：Windows 的 Zira 平常約 F3、David 約 F2，pitch 2 會升到約 A#3／A#2（離上面的 do 兩個半音，已是上限）；
+// Android 的 pitch 是頻率倍數，1.4 倍約升 6 個半音
+const SP_PITCH = /Android/i.test(navigator.userAgent) ? 1.4 : 2;
 function lsPlay() {
   if (!LSN || !LSN.ids.length) return;
   if (LSN.pos >= LSN.ids.length) LSN.pos = 0;
@@ -3904,7 +3907,7 @@ async function lsLoop(tok) {
         const v = zv ? zhVoice : voice;
         lsPhase(k);
         const r = await (k === 'zh' ? utter(zhSay(w.opt), 'zh-TW', v, S.set.lr)
-          : k === 'sp' ? utter(spSay(w), 'en-US', v, (SP_RATE[S.set.lspr] || 1) * S.set.lr)
+          : k === 'sp' ? utter(spSay(w), 'en-US', v, (SP_RATE[S.set.lspr] || 1) * S.set.lr, null, SP_PITCH)
           : utter(w.say, 'en-US', v, .9 * S.set.lr));
         if (!alive()) return false;
         if (r === 'blocked') { lsPause(); $('#lsmsg').textContent = '瀏覽器擋下了朗讀，請再按一次播放鍵。'; return false; }

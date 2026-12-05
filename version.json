@@ -1,7 +1,7 @@
 {
- "version": 487439,
- "sha256": "c6a6301831a95badc92d2865eae0f572faeb5d94e194d1db2ce0b5bd1647f32d",
+ "version": 487623,
+ "sha256": "3590f19f1113872d705f05ab776934ca1d034fbb95c345dd1711226f89e2d4f6",
  "minShell": 1,
- "name": "2026.12.05.1159",
- "note": "拼字改回英文正常唸法"
+ "name": "2026.12.05.1503",
+ "note": "拼字音高往 do 調高"
 }
