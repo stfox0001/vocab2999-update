@@ -278,7 +278,7 @@ h2{font-size:19px;font-weight:600;margin:16px 0 6px}
       <div class="row"><span class="lab">中文</span><div class="seg" id="lsZh"></div></div>
       <div class="row"><span class="lab">語速</span><div class="seg" id="lsRate"></div></div>
       <div class="row"><span class="lab">每字間隔</span><div class="seg" id="lsGap"></div></div>
-      <div class="row"><label class="tog"><input type="checkbox" id="lsSpell">拼單字（唸完英文，一個一個字母拼出來）</label></div>
+      <div class="row"><label class="tog"><input type="checkbox" id="lsSpell">拼單字（唸完英文，用台灣口音把字母拼一次）</label></div>
       <div class="row"><label class="tog"><input type="checkbox" id="lsAgain">唸完中文再唸一次英文</label></div>
     </div>
     <p class="foot">手機關掉螢幕或切到別的 App，瀏覽器通常會停止朗讀。依編號播放時，下次會從停下的地方接著播。</p>
@@ -3857,11 +3857,12 @@ function lsSave(force) {
   S.set.lk = lsSig(); S.set.lp = LSN.pos >= LSN.ids.length ? 0 : LSN.pos;
   if (force || ++lsCount >= 20) { lsCount = 0; touch(); } else saveLocal();
 }
-function lsPhase(p, li = -1) {
+function lsPhase(p) {
   $('#lsword').classList.toggle('on', p === 'en'); $('#lszh').classList.toggle('on', p === 'zh');
-  $('#lssp').querySelectorAll('span').forEach((e, i) => e.classList.toggle('on', p === 'sp' && i === li));
+  $('#lssp').querySelectorAll('span').forEach(e => e.classList.toggle('on', p === 'sp'));
 }
-// 拼單字：只拼英文字母（其他符號略過）；畫面上每個字母一格，唸到哪個就標哪個
+// 拼單字：只拼英文字母（其他符號略過）。整串字母用台灣的中文語音一口氣唸完（比較快，也比較像台灣人唸字母的口音），
+// 沒有中文語音才用英文語音；拼的時候整排字母標紅線
 const spLetters = w => [...w.say].filter(c => /[a-z]/i.test(c));
 function lsPlay() {
   if (!LSN || !LSN.ids.length) return;
@@ -3893,17 +3894,18 @@ async function lsLoop(tok) {
     const w = W[LSN.ids[LSN.pos]];
     renderListen(); lsSave();
     // 唸一次英文或中文；回傳 false 代表要停下來
-    const one = async (k, li) => {
+    const one = async k => {
       for (let tries = 0; ; tries++) {
-        const v = k === 'zh' ? zhVoice : voice;
-        lsPhase(k, li);
+        const zv = k === 'zh' || (k === 'sp' && zhOK());
+        const v = zv ? zhVoice : voice;
+        lsPhase(k);
         const r = await (k === 'zh' ? utter(zhSay(w.opt), 'zh-TW', v, S.set.lr)
-          : k === 'sp' ? utter(spLetters(w)[li].toUpperCase(), 'en-US', v, S.set.lr)
+          : k === 'sp' ? utter(spLetters(w).join(' ').toUpperCase(), zv ? 'zh-TW' : 'en-US', v, 1.2 * S.set.lr)
           : utter(w.say, 'en-US', v, .9 * S.set.lr));
         if (!alive()) return false;
         if (r === 'blocked') { lsPause(); $('#lsmsg').textContent = '瀏覽器擋下了朗讀，請再按一次播放鍵。'; return false; }
         if (!flop(r)) { if (r === 'ok') LSN.fail = 0; return true; }
-        const sw = failed(v, k === 'zh' ? 'zh' : 'en');
+        const sw = failed(v, zv ? 'zh' : 'en');
         if (sw) { $('#lsmsg').textContent = sw; if (!tries) continue; } // 換了語音就重唸一次
         if (++LSN.fail >= 3) { lsPause(); $('#lsmsg').textContent = '連續幾次都沒有唸出來，先停下來。請按下面的「沒聲音？聲音測試」找原因。'; return false; }
         return true;
@@ -3914,9 +3916,8 @@ async function lsLoop(tok) {
       if (!await one('en')) return;
     }
     if (S.set.lsp) {
-      lsPhase(''); await nap(350); if (!alive()) return;
-      const n = spLetters(w).length;
-      for (let i = 0; i < n; i++) if (!await one('sp', i)) return;
+      lsPhase(''); await nap(250); if (!alive()) return;
+      if (!await one('sp')) return;
     }
     if (S.set.lz && zhOK()) {
       lsPhase(''); await nap(300); if (!alive()) return;
