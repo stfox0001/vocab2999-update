@@ -3866,7 +3866,8 @@ function lsPhase(p) {
 const spLetters = w => [...w.say].filter(c => /[a-z]/i.test(c));
 // 中文語音唸字母的口音大致剛好（不會太台灣國語，也不會太英式），只有少數字母要指定唸法（使用者 2026-12-05 指定：E 唸「衣」、G 唸「居」、N 唸「恩」、T 唸「踢」、L 唸「ㄟˇㄌㄡˊ」用「A樓」、M 要接近二聲用「A呣」（呣是只有鼻音的 ㄇˊ；用 Hanhan 合成量過音高，尾巴是上揚的））
 const SP_ZH = {e: '衣', g: '居', l: 'A樓', m: 'A呣', n: '恩', t: '踢'};
-const spSay = (w, zh) => spLetters(w).map(c => (zh && SP_ZH[c.toLowerCase()]) || c.toUpperCase()).join(' ');
+// 字母之間用頓號（英文語音用逗號）隔開，每個字母後面會稍微停一下，不會一口氣念太快
+const spSay = (w, zh) => spLetters(w).map(c => (zh && SP_ZH[c.toLowerCase()]) || c.toUpperCase()).join(zh ? '、' : ', ');
 function lsPlay() {
   if (!LSN || !LSN.ids.length) return;
   if (LSN.pos >= LSN.ids.length) LSN.pos = 0;
@@ -3903,7 +3904,7 @@ async function lsLoop(tok) {
         const v = zv ? zhVoice : voice;
         lsPhase(k);
         const r = await (k === 'zh' ? utter(zhSay(w.opt), 'zh-TW', v, S.set.lr)
-          : k === 'sp' ? utter(spSay(w, zv), zv ? 'zh-TW' : 'en-US', v, S.set.lr)
+          : k === 'sp' ? utter(spSay(w, zv), zv ? 'zh-TW' : 'en-US', v, .9 * S.set.lr)
           : utter(w.say, 'en-US', v, .9 * S.set.lr));
         if (!alive()) return false;
         if (r === 'blocked') { lsPause(); $('#lsmsg').textContent = '瀏覽器擋下了朗讀，請再按一次播放鍵。'; return false; }
