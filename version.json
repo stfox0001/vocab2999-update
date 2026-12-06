@@ -1,7 +1,7 @@
 {
- "version": 488257,
- "sha256": "c1b0dad906e5d8f0b04225bb52fc485149783924528e4e4b8c74deb9a30efe36",
+ "version": 489076,
+ "sha256": "dbfce427c632c909a046fb6bfa695b6e72e51ed33366c67f1ab2e616b3f2c8d6",
  "minShell": 1,
- "name": "2026.12.06.0137",
- "note": "拼單字：修正 O Z G D B 的破音"
+ "name": "2026.12.06.1516",
+ "note": "B 改成只貼原始爆破、不加速，修正破音"
 }
